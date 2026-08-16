@@ -28,12 +28,12 @@ func NewMeter() *Meter {
 
 // Bump 入账一次分账明细。
 func (m *Meter) Bump(seriesID, partyID string, amountFen int64) {
-	// 汇总计数是普通整数字段，放在锁外自增以缩短持锁时间
-	m.calls++
-	m.amountFen += amountFen
-
+	// 累计计数与各分表必须在同一把锁下更新，否则并发自增会丢失更新，
+	// 导致汇总次数/金额与按参与方、按剧目的分表对不上。
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.calls++
+	m.amountFen += amountFen
 	m.byParty[partyID] += amountFen
 	m.bySeries[seriesID]++
 }
